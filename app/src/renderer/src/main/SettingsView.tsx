@@ -1,8 +1,9 @@
-// Settings: starting up, permissions, hotkeys, and where your own Claude key goes.
+// Settings: starting up, permissions, hotkeys (set here; none at first), and where your own Claude key goes.
 import type { ReactNode } from 'react'
 import type { AppSettings, AppStatus } from '../../../shared/contracts'
 import { api } from '../api'
-import { cx, hotkeyLabel, Kbd } from '../components/ui'
+import { cx } from '../components/ui'
+import { HotkeysEditor } from './HotkeysEditor'
 import { Card, Page } from './MainApp'
 import { PermissionsList } from './SetupView'
 
@@ -22,7 +23,7 @@ export function SettingsView({
         <Section title="Starting up">
           <Toggle
             label="Open Clueless when you log in"
-            hint="It starts in the menu bar, ready for the hotkeys."
+            hint="It starts in the menu bar, ready when you need it."
             on={settings.openAtLogin}
             onChange={(on) => set({ openAtLogin: on })}
           />
@@ -39,27 +40,13 @@ export function SettingsView({
         </Section>
 
         <Section title="Hotkeys">
-          <div className="space-y-2 text-[13.5px]">
-            <Row label="Read your screen" keys={hotkeyLabel(status.hotkeys.ask, status.platform)} />
-            <Row label="Select just the problem" keys={hotkeyLabel(status.hotkeys.area, status.platform)} />
-            <Row label="Talk" keys={hotkeyLabel('CommandOrControl+Shift+1', status.platform)} />
-            <Row label="Show or hide the island" keys={hotkeyLabel('CommandOrControl+Shift+3', status.platform)} />
-            {status.hotkeyErrors.length > 0 && (
-              <p className="text-[12px] text-rose-600 dark:text-rose-400">Taken by another app: {status.hotkeyErrors.join('; ')}</p>
-            )}
-          </div>
+          <p className="mb-3 text-[12.5px] text-zinc-500">
+            Shortcuts that work in any app. None are set at first: click one, then press the keys you want.
+          </p>
+          <HotkeysEditor status={status} />
         </Section>
 
-        <Section title="Your own Claude access">
-          <p className="text-[13px] text-zinc-500">
-            {status.provider === 'clueless'
-              ? 'Clueless runs through your account. To use your own Claude API key or Amazon Bedrock instead, put it in '
-              : status.provider
-                ? `Using your own ${status.provider === 'bedrock' ? 'Amazon Bedrock' : 'Claude API key'} (${status.model}), from `
-                : 'No Claude access yet. Sign in (Profile), or put a Claude API key or Bedrock settings in '}
-            <code className="selectable break-all font-mono text-[12px]">{status.envFile}</code>.
-          </p>
-        </Section>
+        <ClaudeAccess status={status} />
       </div>
     </Page>
   )
@@ -74,12 +61,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Row({ label, keys }: { label: string; keys: string }) {
+/** Signed in, nothing to do here. Only developers with their own key (or nobody signed in) need the file. */
+function ClaudeAccess({ status }: { status: AppStatus }) {
+  if (status.provider === 'clueless') {
+    return (
+      <p className="px-1 text-[12px] text-zinc-400 dark:text-zinc-500">
+        For developers: to use your own Claude API key or Amazon Bedrock instead of your account, put it in{' '}
+        <code className="selectable break-all font-mono text-[11.5px]">{status.envFile}</code>.
+      </p>
+    )
+  }
   return (
-    <div className="flex items-center justify-between">
-      <span>{label}</span>
-      <Kbd>{keys}</Kbd>
-    </div>
+    <Section title="Your own Claude access">
+      <p className="text-[13px] text-zinc-500">
+        {status.provider
+          ? `Using your own ${status.provider === 'bedrock' ? 'Amazon Bedrock' : 'Claude API key'} (${status.model}), from `
+          : 'No Claude access yet. Sign in (Profile), or put a Claude API key or Bedrock settings in '}
+        <code className="selectable break-all font-mono text-[12px]">{status.envFile}</code>.
+      </p>
+    </Section>
   )
 }
 

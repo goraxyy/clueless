@@ -155,7 +155,7 @@ export interface AppStatus {
   region: string | null // Bedrock only
   hasDeepgramKey: boolean
   screenAccess: 'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
-  hotkeys: { ask: string; area: string }
+  hotkeys: Hotkeys // '' = not set (the student picks them in Settings)
   hotkeyErrors: string[]
   envFile: string // where to put API keys / AWS settings
   account: AccountState
@@ -255,6 +255,11 @@ export interface PermissionsState {
 
 export type PermissionKind = 'screen' | 'microphone' | 'accessibility'
 
+/** The global shortcuts: read the screen, select an area, talk, show or hide the island. */
+export type HotkeyName = 'ask' | 'area' | 'voice' | 'island'
+/** Electron accelerators, e.g. "CommandOrControl+Shift+Space". '' = not set. */
+export type Hotkeys = Record<HotkeyName, string>
+
 export interface AppSettings {
   openAtLogin: boolean
   /** Show the main window when Clueless starts (otherwise it starts in the menu bar). */
@@ -329,6 +334,8 @@ export const IPC = {
   requestPermission: 'app:request-permission', // invoke PermissionKind -> PermissionsState
   getSettings: 'settings:get', // invoke -> AppSettings
   setSettings: 'settings:set', // invoke Partial<AppSettings> -> AppSettings
+  setHotkey: 'settings:hotkey', // invoke { name, accelerator } ('' clears it) -> string | null (why it can't be used)
+  pauseHotkeys: 'settings:hotkeys-pause', // UI -> main: boolean; off while a new shortcut is being recorded
   openExternal: 'app:open-external' // UI -> main: an https URL (upgrade, privacy)
 } as const
 
@@ -413,6 +420,10 @@ export interface CluelessApi {
   requestPermission(kind: PermissionKind): Promise<PermissionsState>
   getSettings(): Promise<AppSettings>
   setSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  /** Set a shortcut ('' clears it). Resolves to why it can't be used, or null when it's set. */
+  setHotkey(name: HotkeyName, accelerator: string): Promise<string | null>
+  /** Turn the shortcuts off while the student presses a new one, so it doesn't fire. */
+  pauseHotkeys(paused: boolean): void
   openExternal(url: string): void
 }
 

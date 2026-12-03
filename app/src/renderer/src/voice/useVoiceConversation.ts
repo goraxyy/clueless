@@ -100,7 +100,7 @@ export function useVoiceConversation({
     if (enabled && !recording && !latest.animated) speech.speak(toSpeech(latest.message))
   }, [latest?.id, latest?.message])
 
-  // The voice hotkey (Ctrl/Cmd+Shift+1).
+  // The Talk hotkey, when the student has set one.
   useEffect(() => api.onVoiceToggle(() => toggleMic()), [toggleMic])
 
   // Leaving the session or hiding the panel: stop talking.

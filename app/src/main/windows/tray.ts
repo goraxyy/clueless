@@ -2,6 +2,7 @@
 // macOS, which is what lets it float over full-screen apps), so this is where you open the tutor
 // panel or the island, and quit.
 import { Menu, nativeImage, Tray } from 'electron'
+import type { Hotkeys } from '../../shared/contracts'
 import { MAC1X, MAC2X, WIN } from './trayIcons'
 
 export interface TrayActions {
@@ -11,10 +12,15 @@ export interface TrayActions {
   toggle(): void
   toggleIsland(): void
   quit(): void
-  hotkeys: { ask: string; area: string; island: string }
 }
 
-export function createTray(actions: TrayActions): Tray {
+export interface TrayMenu {
+  tray: Tray
+  /** Show the student's shortcuts next to the menu items (none when unset). */
+  setHotkeys(hotkeys: Hotkeys): void
+}
+
+export function createTray(actions: TrayActions): TrayMenu {
   let icon
   if (process.platform === 'darwin') {
     icon = nativeImage.createFromDataURL(MAC1X)
@@ -26,20 +32,27 @@ export function createTray(actions: TrayActions): Tray {
 
   const tray = new Tray(icon)
   tray.setToolTip('Clueless')
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'Open Clueless', click: actions.openMain },
-      { type: 'separator' },
-      { label: 'Read my screen', accelerator: actions.hotkeys.ask, click: actions.ask },
-      { label: 'Select just the problem', accelerator: actions.hotkeys.area, click: actions.selectArea },
-      { label: 'Show / hide the panel', click: actions.toggle },
-      { type: 'separator' },
-      { label: 'Show / hide the island', accelerator: actions.hotkeys.island, click: actions.toggleIsland },
-      { type: 'separator' },
-      { label: 'Quit Clueless', role: 'quit', click: actions.quit }
-    ])
-  )
+  const setHotkeys = (hotkeys: Hotkeys): void => {
+    // An unset shortcut has no accelerator on its menu item. The menu's accelerators are only labels:
+    // the shortcuts themselves are registered globally.
+    const key = (accelerator: string): { accelerator?: string; registerAccelerator: false } =>
+      accelerator ? { accelerator, registerAccelerator: false } : { registerAccelerator: false }
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Open Clueless', click: actions.openMain },
+        { type: 'separator' },
+        { label: 'Read my screen', ...key(hotkeys.ask), click: actions.ask },
+        { label: 'Select just the problem', ...key(hotkeys.area), click: actions.selectArea },
+        { label: 'Show / hide the panel', click: actions.toggle },
+        { type: 'separator' },
+        { label: 'Show / hide the island', ...key(hotkeys.island), click: actions.toggleIsland },
+        { type: 'separator' },
+        { label: 'Quit Clueless', role: 'quit', click: actions.quit }
+      ])
+    )
+  }
+  setHotkeys({ ask: '', area: '', voice: '', island: '' })
   // Windows: a left click toggles the panel (the menu is on right click).
   if (process.platform === 'win32') tray.on('click', actions.toggle)
-  return tray
+  return { tray, setHotkeys }
 }

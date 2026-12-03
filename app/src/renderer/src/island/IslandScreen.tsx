@@ -62,7 +62,7 @@ export function Pill({ view }: { view: IslandView }) {
         <button
           type="button"
           onClick={() => islandApi.hide()}
-          title="Hide (Ctrl/⌘+Shift+3 brings it back)"
+          title="Hide (the menu bar icon brings it back)"
           className="flex h-9 items-center gap-1 rounded-full bg-white/[0.07] pl-2 pr-3 text-[13px] font-medium hover:bg-white/[0.12]"
         >
           <ChevronDownIcon size={15} /> Hide

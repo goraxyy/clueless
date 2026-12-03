@@ -25,7 +25,7 @@ export function MicButton({ conv, disabled, round = false }: { conv: VoiceConver
               ? 'Clueless is talking. Click to stop it and answer'
               : state === 'error'
                 ? `${conv.input.notice ?? 'Voice error'} Click to try again.`
-                : 'Talk instead of typing (Ctrl/⌘+Shift+1)'
+                : 'Talk instead of typing'
 
   const shape = round ? 'rounded-full' : 'rounded-md'
   const stateClasses = cx(

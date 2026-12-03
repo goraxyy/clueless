@@ -75,7 +75,13 @@ function StartChat({ status }: { status: AppStatus }) {
         </Button>
       </div>
       <p className="mt-6 flex items-center gap-1.5 text-xs text-zinc-400">
-        Anywhere, any app: <Kbd>{hotkeyLabel(status.hotkeys.ask, status.platform)}</Kbd> reads your screen
+        {status.hotkeys.ask ? (
+          <>
+            Anywhere, any app: <Kbd>{hotkeyLabel(status.hotkeys.ask, status.platform)}</Kbd> reads your screen
+          </>
+        ) : (
+          'Want a shortcut that reads your screen from any app? Set one in Settings.'
+        )}
       </p>
     </div>
   )

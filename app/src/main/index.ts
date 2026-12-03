@@ -1,7 +1,8 @@
 // Clueless main process: windows, hotkeys, screen capture and IPC.
 // Two ways in:
-//   - the tutor panel (the main app): Ctrl/Cmd+Shift+Space reads the screen, +2 selects an area, +1 voice
-//   - the island (Ctrl/Cmd+Shift+3): highlight anything, click Ask or Animate. The answer shows in
+//   - the tutor panel (the main app): a hotkey reads the screen, selects an area, or starts talking
+//     (no hotkeys are set until the student picks them in Settings; the panel's buttons always work)
+//   - the island: highlight anything, click Ask or Animate. The answer shows in
 //     the panel; Animate also plays it step by step in the visual island (its own window, with a
 //     voice) while the line it's on lights up on the student's screen
 import {
@@ -28,6 +29,8 @@ import {
   type AppStatus,
   type CodeSpot,
   type FlashcardInput,
+  type HotkeyName,
+  type Hotkeys,
   type PermissionKind,
   type PermissionsState,
   type IslandView,
@@ -66,7 +69,8 @@ import { Tutor, type ImageInput } from './tutor/tutor'
 import { VoiceManager, type SocketLike } from './voice/deepgram'
 import { ElevenLabs } from './voice/elevenlabs'
 import { keepUpdated } from './updates'
-import { createTray } from './windows/tray'
+import { createTray, type TrayMenu } from './windows/tray'
+import { HOTKEY_NAMES, hotkeyProblem, readHotkeys } from './settings/hotkeys'
 import {
   createAskButton,
   createIsland,
@@ -85,9 +89,6 @@ import {
   setPanelMode
 } from './windows/windows'
 
-const HOTKEYS = { ask: 'CommandOrControl+Shift+Space', area: 'CommandOrControl+Shift+2' }
-const VOICE_HOTKEY = 'CommandOrControl+Shift+1'
-const ISLAND_HOTKEY = 'CommandOrControl+Shift+3'
 const ASK_BUTTON_MS = 4000
 const SMOKE = process.env.CLUELESS_SMOKE === '1'
 
@@ -152,7 +153,7 @@ function status(): AppStatus {
     region: ai?.region ?? null,
     hasDeepgramKey: Boolean(process.env.DEEPGRAM_API_KEY) || Boolean(hosted()),
     screenAccess: screenAccess(),
-    hotkeys: HOTKEYS,
+    hotkeys: loadHotkeys(),
     hotkeyErrors,
     envFile: app.isPackaged ? userEnvFile() : join(process.cwd(), '.env'),
     account: account?.state() ?? { configured: false, signedIn: false, email: null }
@@ -202,13 +203,31 @@ async function askFromMain(kind: 'screen' | 'area'): Promise<void> {
 
 const settingsFile = (): string => join(app.getPath('userData'), 'clueless-settings.json')
 
-function loadSettings(): AppSettings {
-  let saved: Partial<AppSettings> = {}
+interface SavedSettings {
+  openMainOnLaunch?: boolean
+  setupDone?: boolean
+  hotkeys?: unknown
+}
+
+function readSettingsFile(): SavedSettings {
   try {
-    saved = JSON.parse(readFileSync(settingsFile(), 'utf8')) as Partial<AppSettings>
+    return JSON.parse(readFileSync(settingsFile(), 'utf8')) as SavedSettings
   } catch {
-    // first run
+    return {} // first run
   }
+}
+
+function writeSettingsFile(patch: SavedSettings): void {
+  writeFileSync(settingsFile(), JSON.stringify({ ...readSettingsFile(), ...patch }, null, 2))
+}
+
+/** The student's shortcuts ('' = not set: none are, until they pick them). */
+function loadHotkeys(): Hotkeys {
+  return readHotkeys(readSettingsFile().hotkeys)
+}
+
+function loadSettings(): AppSettings {
+  const saved = readSettingsFile()
   return {
     openAtLogin: app.getLoginItemSettings().openAtLogin,
     openMainOnLaunch: saved.openMainOnLaunch ?? true,
@@ -228,8 +247,60 @@ function saveSettings(patch: unknown): AppSettings {
       next.openAtLogin = p.openAtLogin
     }
   }
-  writeFileSync(settingsFile(), JSON.stringify({ openMainOnLaunch: next.openMainOnLaunch, setupDone: next.setupDone }, null, 2))
+  writeSettingsFile({ openMainOnLaunch: next.openMainOnLaunch, setupDone: next.setupDone })
   return next
+}
+
+// ---------- hotkeys ----------
+
+const HOTKEY_ACTIONS: Record<HotkeyName, () => void> = {
+  ask: () => void ask('screen'),
+  area: () => void ask('area'),
+  voice: () => {
+    showOverlay()
+    // The panel only: the main window must not start a recording of its own.
+    if (overlay && !overlay.isDestroyed()) overlay.webContents.send(IPC.voiceToggle, null)
+  },
+  island: () => toggleIsland()
+}
+let registeredHotkeys: string[] = []
+let trayMenu: TrayMenu | null = null
+
+/** (Re)register the student's shortcuts. Ones another app already has are listed in the UI. */
+function registerHotkeys(): void {
+  unregisterHotkeys()
+  hotkeyErrors.length = 0
+  const hotkeys = loadHotkeys()
+  for (const name of HOTKEY_NAMES) {
+    const accelerator = hotkeys[name]
+    if (!accelerator) continue
+    if (globalShortcut.register(accelerator, HOTKEY_ACTIONS[name])) registeredHotkeys.push(accelerator)
+    else hotkeyErrors.push(`${accelerator} is taken by another app`)
+  }
+  trayMenu?.setHotkeys(hotkeys)
+}
+
+function unregisterHotkeys(): void {
+  for (const accelerator of registeredHotkeys) globalShortcut.unregister(accelerator)
+  registeredHotkeys = []
+}
+
+/** The student picked a new shortcut ('' clears it). Returns why it can't be used, or null. */
+function setHotkey(name: unknown, accelerator: unknown): string | null {
+  const before = loadHotkeys()
+  const problem = hotkeyProblem(before, name, accelerator)
+  if (problem) return problem
+  const key = name as HotkeyName
+  const value = accelerator as string
+  writeSettingsFile({ hotkeys: { ...before, [key]: value } })
+  registerHotkeys()
+  if (value && !registeredHotkeys.includes(value)) {
+    writeSettingsFile({ hotkeys: before }) // another app has it: keep the old one
+    registerHotkeys()
+    return 'Another app already uses that shortcut.'
+  }
+  toUi(IPC.status, status())
+  return null
 }
 
 // ---------- permissions ----------
@@ -689,6 +760,8 @@ function setup(): void {
   ipcMain.handle(IPC.requestPermission, (_e, kind: unknown) => requestPermission(kind))
   ipcMain.handle(IPC.getSettings, () => loadSettings())
   ipcMain.handle(IPC.setSettings, (_e, patch: unknown) => saveSettings(patch))
+  ipcMain.handle(IPC.setHotkey, (_e, arg: { name?: unknown; accelerator?: unknown }) => setHotkey(arg?.name, arg?.accelerator))
+  ipcMain.on(IPC.pauseHotkeys, (_e, paused: unknown) => (paused === true ? unregisterHotkeys() : registerHotkeys()))
   ipcMain.on(IPC.openExternal, (_e, url: unknown) => {
     if (typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url) && url.length < 2000) void shell.openExternal(url)
   })
@@ -866,15 +939,15 @@ function setup(): void {
   visual.on('will-move', () => (visualPlaced = 'fixed')) // the student dragged it: leave it there
   visual.on('move', () => sendStage()) // the arrow from the code follows it
 
-  keepAlive.push(createTray({
+  trayMenu = createTray({
     openMain,
     ask: () => void ask('screen'),
     selectArea: () => void ask('area'),
     toggle: toggleOverlay,
     toggleIsland,
-    quit: () => app.quit(),
-    hotkeys: { ...HOTKEYS, island: ISLAND_HOTKEY }
-  }))
+    quit: () => app.quit()
+  })
+  keepAlive.push(trayMenu)
 
   if (SMOKE) {
     // `CLUELESS_SMOKE=1 npm start`: load the panel and the island hidden, check both rendered, run
@@ -928,20 +1001,11 @@ function setup(): void {
       else showOverlay()
     }, 800)
   )
-  for (const [name, accelerator] of Object.entries(HOTKEYS)) {
-    const ok = globalShortcut.register(accelerator, () => void ask(name === 'area' ? 'area' : 'screen'))
-    if (!ok) hotkeyErrors.push(`${accelerator} is taken by another app`)
-  }
-  const voiceOk = globalShortcut.register(VOICE_HOTKEY, () => {
-    showOverlay()
-    // The panel only: the main window must not start a recording of its own.
-    if (overlay && !overlay.isDestroyed()) overlay.webContents.send(IPC.voiceToggle, null)
-  })
-  if (!voiceOk) hotkeyErrors.push(`${VOICE_HOTKEY} is taken by another app`)
-  if (!globalShortcut.register(ISLAND_HOTKEY, toggleIsland)) hotkeyErrors.push(`${ISLAND_HOTKEY} is taken by another app`)
+  registerHotkeys()
   watchHighlights()
   if (!SMOKE) keepUpdated(log)
-  log(`ready. Ask: ${HOTKEYS.ask}  Select area: ${HOTKEYS.area}  Voice: ${VOICE_HOTKEY}  Island: ${ISLAND_HOTKEY}`)
+  const keys = loadHotkeys()
+  log(`ready. Hotkeys: ${HOTKEY_NAMES.map((n) => `${n} ${keys[n] || '(not set)'}`).join('  ')}`)
 }
 
 // Smoke runs use their own data folder, so they don't collide with a running copy (or its memory file).
