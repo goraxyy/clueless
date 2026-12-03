@@ -43,7 +43,8 @@ export function AskCard({ view, onReadAloud }: { view: IslandView; onReadAloud?:
             <IconButton
               title="Read aloud"
               onClick={() => onReadAloud(answer)}
-              className="absolute right-1 top-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+              // !absolute: IconButton's own `relative` would otherwise win and push the answer down a line.
+              className="!absolute right-1 top-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
             >
               <SpeakerIcon size={13} />
             </IconButton>

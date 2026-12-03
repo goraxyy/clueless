@@ -54,7 +54,7 @@ export function HistoryView() {
                 <CheckIcon size={13} /> Solved
               </span>
             )}
-            <span className="w-16 text-right text-[12px] text-zinc-400">{s.hintsUsed} hints</span>
+            <span className="w-16 text-right text-[12px] text-zinc-400">{plural(s.hintsUsed, 'hint')}</span>
             <span className="w-20 text-right text-[12px] text-zinc-400">{formatDate(s.startedAt)}</span>
           </button>
         ))}
@@ -92,8 +92,8 @@ function SessionPage({ session, onBack }: { session: SessionDetail; onBack: () =
       <div className="mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-zinc-500">
         <SubjectTag subject={session.subject} />
         <span>{formatDate(session.startedAt)}</span>
-        <span>· {session.attempts} tries</span>
-        <span>· {session.hintsUsed} hints</span>
+        <span>· {plural(session.attempts, 'try', 'tries')}</span>
+        <span>· {plural(session.hintsUsed, 'hint')}</span>
         {session.solved && <span className="text-emerald-600 dark:text-emerald-400">· Solved</span>}
         {session.revealed && <span>· Answer shown</span>}
         {session.gaps.map((g, i) => (
@@ -132,4 +132,9 @@ export function SubjectTag({ subject }: { subject: string }) {
       {subject}
     </span>
   )
+}
+
+/** "1 hint", "2 hints", "0 hints". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`
 }
