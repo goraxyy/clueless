@@ -99,7 +99,7 @@ export function CompactBar({
         type="button"
         onClick={() => api.ask('screen')}
         disabled={busy}
-        title="Read my screen (Ctrl/⌘+Shift+Space)"
+        title="Read my screen"
         className="no-drag flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-gradient-to-b from-claude-400 to-claude-500 text-white shadow-sm transition hover:brightness-110 active:brightness-95 disabled:opacity-60"
       >
         <Logo size={16} />
@@ -249,8 +249,10 @@ export function Banners({ status }: { status: AppStatus | null }) {
 export function EmptyState({ status }: { status: AppStatus | null }) {
   const [text, setText] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
-  const askKey = hotkeyLabel(status?.hotkeys.ask ?? 'CommandOrControl+Shift+Space', status?.platform)
-  const areaKey = hotkeyLabel(status?.hotkeys.area ?? 'CommandOrControl+Shift+2', status?.platform)
+  // No hotkeys are set until the student picks them in Settings.
+  const keyHint = (accelerator: string | undefined): string => (accelerator ? ` (${hotkeyLabel(accelerator, status?.platform)})` : '')
+  const askKey = keyHint(status?.hotkeys.ask)
+  const areaKey = keyHint(status?.hotkeys.area)
   const start = (): void => {
     if (text.trim()) api.askText(text.trim())
   }
@@ -264,7 +266,7 @@ export function EmptyState({ status }: { status: AppStatus | null }) {
         <button
           type="button"
           onClick={() => api.ask('screen')}
-          title={`Read my screen (${askKey})`}
+          title={`Read my screen${askKey}`}
           className="no-drag mt-5 flex h-10 w-full items-center justify-center gap-2.5 rounded-[10px] bg-gradient-to-b from-claude-400 to-claude-500 text-[13px] font-semibold text-white shadow-[0_6px_20px_-6px_rgb(217_119_87/0.55)] transition hover:brightness-105 active:brightness-95"
         >
           <MonitorIcon size={16} strokeWidth={1.8} /> Read my screen
@@ -278,7 +280,7 @@ export function EmptyState({ status }: { status: AppStatus | null }) {
           <button
             type="button"
             onClick={() => api.ask('area')}
-            title={`Select just the problem (${areaKey})`}
+            title={`Select just the problem${areaKey}`}
             className="no-drag flex items-center justify-center gap-2 rounded-lg py-2 text-[12.5px] text-zinc-600 transition-colors hover:bg-zinc-900/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
           >
             <SelectAreaIcon size={17} strokeWidth={1.6} /> Select area

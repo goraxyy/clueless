@@ -573,7 +573,7 @@ function Composer({
   const placeholder = opening
     ? 'Something else? Type it here…'
     : as === 'math'
-      ? 'Type your answer, e.g. x^2 e^x - 2x e^x + 2e^x + C'
+      ? 'Type your answer: math like x^2, sqrt(x) or e^(2x) works'
       : as === 'code'
         ? 'Paste or type code (⌘/Ctrl + Enter to send)'
         : 'Your answer, or ask anything…'

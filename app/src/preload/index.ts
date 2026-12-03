@@ -58,6 +58,8 @@ const api: CluelessApi = {
   requestPermission: (kind) => ipcRenderer.invoke(IPC.requestPermission, kind),
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   setSettings: (patch) => ipcRenderer.invoke(IPC.setSettings, patch),
+  setHotkey: (name, accelerator) => ipcRenderer.invoke(IPC.setHotkey, { name, accelerator }),
+  pauseHotkeys: (paused) => ipcRenderer.send(IPC.pauseHotkeys, paused),
   openExternal: (url) => ipcRenderer.send(IPC.openExternal, url)
 }
 

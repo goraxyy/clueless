@@ -55,7 +55,7 @@ export function FlashcardsView() {
       )}
       <div className="flex gap-6">
         {topics.length > 0 && (
-          <div className="w-52 shrink-0 space-y-0.5">
+          <div className="w-40 shrink-0 space-y-0.5 xl:w-52">
             <TopicButton label="All topics" count={(cards ?? []).length} active={topic === ALL} onClick={() => setTopic(ALL)} />
             {topics.map(([t, list]) => (
               <TopicButton key={t} label={t} count={list.length} active={topic === t} onClick={() => setTopic(t)} />
@@ -95,25 +95,27 @@ function CardRow({ card }: { card: Flashcard }) {
   if (editing) return <CardEditor card={card} onClose={() => setEditing(false)} />
   const dueNow = Date.parse(card.due) <= Date.now()
   return (
-    <Card className="group">
-      <div className="flex items-start gap-3">
-        <button type="button" onClick={() => setOpen(!open)} className="no-drag min-w-0 flex-1 text-left">
-          <div className="mb-1 flex items-center gap-2 text-[11.5px] text-zinc-400">
-            <SubjectTag subject={card.subject} />
-            <span>{card.topic}</span>
-            <span>· box {card.box}</span>
-            {dueNow && <span className="text-claude-600 dark:text-claude-400">· due</span>}
-          </div>
-          <div className="line-clamp-3 whitespace-pre-wrap text-[13.5px] font-medium">{card.front}</div>
-        </button>
-        <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <Button variant="chip" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-          <IconButton title="Delete card" onClick={() => void api.deleteCard(card.id)} className="hover:text-rose-600">
-            <TrashIcon size={14} />
-          </IconButton>
+    <Card className="group relative">
+      <button type="button" onClick={() => setOpen(!open)} className="no-drag block w-full min-w-0 text-left">
+        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-zinc-400">
+          <SubjectTag subject={card.subject} />
+          <span className="min-w-0 truncate">{card.topic}</span>
+          <span className="whitespace-nowrap">· box {card.box}</span>
+          {dueNow && <span className="whitespace-nowrap text-claude-600 dark:text-claude-400">· due</span>}
         </div>
+        {/* Math and code on the front too ($...$, `code`), like the back */}
+        <div className="line-clamp-3">
+          <Markdown text={card.front} className="text-[13.5px] font-medium" />
+        </div>
+      </button>
+      {/* Over the card, not beside it, so the text keeps the card's whole width */}
+      <div className="absolute right-2.5 top-2.5 flex gap-1 rounded-lg bg-white p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 dark:bg-zinc-800">
+        <Button variant="chip" onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+        <IconButton title="Delete card" onClick={() => void api.deleteCard(card.id)} className="hover:text-rose-600">
+          <TrashIcon size={14} />
+        </IconButton>
       </div>
       {open && (
         <div className="mt-3 border-t border-zinc-900/10 pt-3 dark:border-white/10">
@@ -196,7 +198,7 @@ function Review({ cards, onDone }: { cards: Flashcard[]; onDone: () => void }) {
         </button>
       </div>
       <Card className="w-full max-w-2xl flex-1 overflow-y-auto p-8">
-        <div className="whitespace-pre-wrap text-[16px] font-medium">{card.front}</div>
+        <Markdown text={card.front} className="text-[16px] font-medium" />
         {shown && (
           <div className="mt-6 border-t border-zinc-900/10 pt-6 dark:border-white/10">
             <Markdown text={card.back} />

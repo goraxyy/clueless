@@ -1,10 +1,11 @@
-// First run: sign in, allow what Clueless needs, then the hotkeys. Also exports the sign-in form and
+// First run: sign in, allow what Clueless needs, then pick hotkeys (none are set until the student does). Also exports the sign-in form and
 // the permissions list that Profile and Settings reuse.
 import { useEffect, useState, type FormEvent } from 'react'
 import type { AppStatus, PermissionKind, PermissionsState } from '../../../shared/contracts'
 import { api } from '../api'
 import { CheckIcon, Logo } from '../components/icons'
-import { Button, hotkeyLabel, isMac, Kbd } from '../components/ui'
+import { Button, isMac } from '../components/ui'
+import { HotkeysEditor } from './HotkeysEditor'
 import { Card } from './MainApp'
 
 type Step = 'account' | 'permissions' | 'ready'
@@ -57,14 +58,12 @@ export function SetupView({ status, onDone }: { status: AppStatus; onDone: () =>
         {step === 'ready' && (
           <>
             <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
-              Clueless lives in the menu bar and works over any app, even full-screen ones.
+              Clueless lives in the menu bar and works over any app, even full-screen ones. Pick shortcuts if you want them
+              (click one, then press the keys), or skip this: the panel&apos;s buttons always work, and Settings has these too.
             </p>
-            <Card className="space-y-2.5 text-[13.5px]">
-              <HotkeyRow keys={hotkeyLabel(status.hotkeys.ask, status.platform)} label="Read your screen" />
-              <HotkeyRow keys={hotkeyLabel(status.hotkeys.area, status.platform)} label="Select just the problem" />
-              <HotkeyRow keys={hotkeyLabel('CommandOrControl+Shift+1', status.platform)} label="Talk" />
-              <HotkeyRow keys={hotkeyLabel('CommandOrControl+Shift+3', status.platform)} label="Show or hide the island" />
-              <p className="pt-1 text-[12.5px] text-zinc-500">Highlight anything, in any app, for Ask and Animate buttons.</p>
+            <Card className="space-y-3">
+              <HotkeysEditor status={status} />
+              <p className="text-[12.5px] text-zinc-500">Highlight anything, in any app, for Ask and Animate buttons.</p>
             </Card>
             <div className="mt-4 flex justify-end">
               <Button variant="primary" onClick={onDone}>
@@ -74,15 +73,6 @@ export function SetupView({ status, onDone }: { status: AppStatus; onDone: () =>
           </>
         )}
       </div>
-    </div>
-  )
-}
-
-function HotkeyRow({ keys, label }: { keys: string; label: string }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span>{label}</span>
-      <Kbd>{keys}</Kbd>
     </div>
   )
 }
@@ -158,8 +148,8 @@ export function SignInForm() {
 }
 
 const PERMISSIONS: { kind: PermissionKind; label: string; why: string }[] = [
-  { kind: 'screen', label: 'Screen Recording', why: 'To read the problem on your screen when you press the hotkey.' },
-  { kind: 'microphone', label: 'Microphone', why: 'Only while you hold the talk button.' },
+  { kind: 'screen', label: 'Screen Recording', why: 'To read the problem on your screen when you ask it to.' },
+  { kind: 'microphone', label: 'Microphone', why: 'Only while you talk to it.' },
   { kind: 'accessibility', label: 'Accessibility', why: 'To notice when you highlight something, for Ask and Animate.' }
 ]
 
